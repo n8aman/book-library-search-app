@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Book Library Search</title>
+<meta name="description" content="Search millions of books by title or author using the Google Books API, and save your favorites." />
+
+<!-- Tailwind CSS via CDN -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    darkMode: 'class',
+    theme: {
+      extend: {
+        colors: {
+          brand: {
+            50: '#eef4ff',
+            100: '#dbe6fe',
+            500: '#4f6df5',
+            600: '#3b56e0',
+            700: '#3145b8',
+          },
+        },
+      },
+    },
+  };
+</script>
+
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-700">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-2">
+        <span class="text-2xl" aria-hidden="true">📚</span>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold leading-tight">Book Library Search</h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">Powered by the Google Books API</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button
+          id="favorites-btn"
+          type="button"
+          class="relative inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-medium transition"
+          aria-haspopup="dialog"
+        >
+          <span aria-hidden="true">❤️</span>
+          <span class="hidden sm:inline">Favorites</span>
+          <span id="favorites-count" class="ml-1 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 rounded-full bg-brand-500 text-white text-xs font-semibold">0</span>
+        </button>
+
+        <button
+          id="theme-toggle"
+          type="button"
+          class="inline-flex items-center justify-center w-10 h-10 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+          aria-label="Toggle dark mode"
+          title="Toggle dark / light mode"
+        >
+          <span id="theme-icon" aria-hidden="true">🌙</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main class="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 py-8">
+
+    <!-- Search panel -->
+    <section aria-labelledby="search-heading" class="mb-8">
+      <h2 id="search-heading" class="sr-only">Search for books</h2>
+
+      <form id="search-form" class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-sm p-5 sm:p-6">
+        <div class="grid grid-cols-1 md:grid-cols-[2fr_1fr_1fr_auto] gap-4 items-end">
+
+          <!-- Search term + autocomplete -->
+          <div class="relative">
+            <label for="search-input" class="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">
+              Search books
+            </label>
+            <input
+              type="text"
+              id="search-input"
+              name="q"
+              autocomplete="off"
+              placeholder="Try “The Hobbit” or “Agatha Christie”"
+              class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition"
+            />
+            <ul
+              id="suggestions-list"
+              class="hidden absolute left-0 right-0 mt-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg z-20 divide-y divide-slate-100 dark:divide-slate-700"
+              role="listbox"
+            ></ul>
+          </div>
+
+          <!-- Search by -->
+          <div>
+            <label for="search-by" class="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">
+              Search by
+            </label>
+            <select
+              id="search-by"
+              class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition"
+            >
+              <option value="title" selected>Title</option>
+              <option value="author">Author</option>
+              <option value="anywhere">Anywhere</option>
+            </select>
+          </div>
+
+          <!-- Year filter (bonus) -->
+          <div>
+            <label for="year-filter" class="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">
+              Published year
+            </label>
+            <input
+              type="number"
+              id="year-filter"
+              placeholder="Any"
+              min="1000"
+              max="2100"
+              class="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition"
+            />
+          </div>
+
+          <!-- Submit -->
+          <button
+            type="submit"
+            id="search-btn"
+            class="inline-flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-700 text-white font-medium px-6 py-2.5 rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <span id="search-btn-text">Search</span>
+          </button>
+        </div>
+
+        <p id="form-error" class="hidden mt-3 text-sm text-red-600 dark:text-red-400 font-medium"></p>
+      </form>
+    </section>
+
+    <!-- Results meta bar -->
+    <div id="results-meta" class="hidden flex items-center justify-between mb-4 text-sm text-slate-500 dark:text-slate-400">
+      <span id="results-count"></span>
+      <span id="results-page-indicator"></span>
+    </div>
+
+    <!-- Loading state -->
+    <div id="loading-state" class="hidden flex-col items-center justify-center py-20 text-center gap-3">
+      <div class="spinner text-brand-500"></div>
+      <p class="text-sm text-slate-500 dark:text-slate-400">Fetching books…</p>
+    </div>
+
+    <!-- Empty state -->
+    <div id="empty-state" class="hidden flex-col items-center justify-center py-20 text-center border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">
+      <span class="text-4xl mb-3" aria-hidden="true">🔍</span>
+      <p class="font-semibold text-lg">No books found. Please try another search.</p>
+    </div>
+
+    <!-- Error state -->
+    <div id="error-state" class="hidden flex-col items-center justify-center py-20 text-center border border-dashed border-red-300 dark:border-red-800 rounded-2xl">
+      <span class="text-4xl mb-3" aria-hidden="true">⚠️</span>
+      <p class="font-semibold text-lg text-red-600 dark:text-red-400">Something went wrong.</p>
+      <p id="error-message" class="text-sm text-slate-500 dark:text-slate-400 mt-1">Please try again in a moment.</p>
+    </div>
+
+    <!-- Results grid -->
+    <section id="results-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"></section>
+
+    <!-- Pagination (bonus) -->
+    <div id="pagination" class="hidden flex items-center justify-center gap-3 mt-10">
+      <button id="prev-page-btn" type="button" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition">
+        ← Prev
+      </button>
+      <span id="pagination-label" class="text-sm text-slate-500 dark:text-slate-400"></span>
+      <button id="next-page-btn" type="button" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition">
+        Next →
+      </button>
+    </div>
+
+  </main>
+
+  <footer class="border-t border-slate-200 dark:border-slate-700 py-6">
+    <p class="text-center text-xs text-slate-400 dark:text-slate-500">
+      Data via the Google Books API · Favorites are saved locally in your browser
+    </p>
+  </footer>
+
+  <!-- Book detail modal -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-50 items-center justify-center p-4 bg-black/50" role="dialog" aria-modal="true" aria-labelledby="detail-modal-title">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-lg max-h-[85vh] overflow-y-auto modal-scroll">
+      <div class="flex items-start justify-between p-5 border-b border-slate-200 dark:border-slate-700">
+        <h3 id="detail-modal-title" class="font-bold text-lg pr-4">Book details</h3>
+        <button id="detail-modal-close" type="button" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 text-xl leading-none" aria-label="Close">✕</button>
+      </div>
+      <div id="detail-modal-body" class="p-5"></div>
+    </div>
+  </div>
+
+  <!-- Favorites modal -->
+  <div id="favorites-modal" class="hidden fixed inset-0 z-50 items-center justify-center p-4 bg-black/50" role="dialog" aria-modal="true" aria-labelledby="favorites-modal-title">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl w-full max-w-2xl max-h-[85vh] overflow-y-auto modal-scroll">
+      <div class="flex items-start justify-between p-5 border-b border-slate-200 dark:border-slate-700 sticky top-0 bg-white dark:bg-slate-800">
+        <h3 id="favorites-modal-title" class="font-bold text-lg">Your Favorites</h3>
+        <button id="favorites-modal-close" type="button" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 text-xl leading-none" aria-label="Close">✕</button>
+      </div>
+      <div id="favorites-modal-body" class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+    </div>
+  </div>
+
+  <script src="js/utils.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/favorites.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
